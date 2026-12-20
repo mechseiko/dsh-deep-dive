@@ -1,0 +1,68 @@
+{
+  "name": "@mechseiko/dsh-deep-dive",
+  "version": "1.0.0",
+  "description": "Voice-first control for DeepSeek Harness: local navigation commands, agent fallback, and a DeepSeek whale cursor. Reuses Voice input.",
+  "license": "MIT",
+  "author": "mechseiko",
+  "homepage": "https://dshdeepdive.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mechseiko/dsh-deep-dive.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mechseiko/dsh-deep-dive/issues"
+  },
+  "keywords": [
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "voice",
+    "voice-control",
+    "agent"
+  ],
+  "type": "module",
+  "icon": "./icon.svg",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "scripts": {
+    "test": "node test/parser.test.cjs && node test/runtime.test.cjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "README.md",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  }
+}

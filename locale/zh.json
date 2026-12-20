@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Deep dive",
+    "description": "非官方社区插件。用 DeepSeek 鲸鱼指针语音操作 DeepSeek Harness。Deep Dive 复用语音输入的识别服务，常见导航命令在本地直接执行、不调用模型，其余指令则交给当前智能体。",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Deep dive",
+    "description": "Unofficial community plugin. Talk to operate DeepSeek Harness with a DeepSeek whale pointer. Deep Dive reuses Voice input speech recognition, runs common harness navigation locally without a model call, and sends everything else to the active agent.",
+    "detail": "docs/DETAIL.md"
+  }
+}
