@@ -1,6 +1,6 @@
 {
   "name": "@mechseiko/dsh-deep-dive",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Voice-first control for DeepSeek Harness: local navigation commands, agent fallback, and a DeepSeek whale cursor. Reuses Voice input.",
   "license": "MIT",
   "author": "mechseiko",
