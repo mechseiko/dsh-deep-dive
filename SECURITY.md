@@ -14,9 +14,9 @@ Report vulnerabilities privately through this repository's **Security → Report
 - It has no third-party dependencies and no install scripts.
 - It has no telemetry. The plugin does not add analytics, crash reporting, or remote logging.
 - The microphone is requested only when the user turns Deep Dive on. Capture stops when the mode is turned off, the page is hidden, the microphone is interrupted, or the plugin is disabled.
-- Deep Dive does not capture the screen and does not control the operating-system pointer, keyboard, or other applications. Its whale pointer is drawn over the DSH page and replaces cursor shapes with CSS while the mode is on.
+- Deep Dive does not capture the screen and does not control the operating-system pointer, keyboard, or other applications. Its whale pointer is drawn over the DSH page, replaces cursor shapes with CSS while the mode is on, and can activate DSH controls for the matched local commands.
 - Recognition uses the provider selected in **Voice input**. A cloud provider receives the recording; a local provider runs on the Host machine.
 - When an utterance is not a local navigation command, its transcript is sent to the active conversation through DSH's Conversation service. That turn uses the current agent's normal permissions, approvals, and tools.
-- Local navigation uses DSH's own `pluginNavigation`, `uiWorkspace`, `workspaces`, and `layout` services. It does not read other applications' data.
+- Local navigation uses DSH's own `pluginNavigation`, `uiWorkspace`, `workspaces`, and `layout` services and, for matched UI commands, clicks the visible DSH control when available. It does not read other applications' data.
 
 To stop Deep Dive immediately, select **End** in the panel, say **stop listening**, press **Escape** while the panel has focus, or disable the plugin in Plugins. Disabling the plugin removes its microphone capture and overlay.

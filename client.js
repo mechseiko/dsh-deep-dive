@@ -30,7 +30,7 @@ window.__ModuleLoader__.load({
       'hud.voiceSettings': 'Voice settings',
       'hud.providerCloud': '{name} · cloud',
       'hud.providerLocal': '{name} · local',
-      'hud.hint': 'Try “open plugins”, “new session”, or “stop listening”.',
+      'hud.hint': 'Try “open plugins”, “close sidebar”, or “stop listening”.',
       'hud.hintUnavailable': 'Enable Voice input, then Deep Dive will start listening.',
       'hud.hintPaused': 'Listening resumes when this page is visible again.',
       'notice.permission': 'Microphone access was denied. Allow it, then retry.',
@@ -62,6 +62,10 @@ window.__ModuleLoader__.load({
       'result.layoutUnavailable': 'The harness navigation is not available right now.',
       'result.openedChat': 'Back to the conversation.',
       'result.toggledSidebar': 'Toggled the sidebar.',
+      'result.openedSidebar': 'Opened the sidebar.',
+      'result.closedSidebar': 'Closed the sidebar.',
+      'result.sidebarAlreadyOpen': 'The sidebar is already open.',
+      'result.sidebarAlreadyClosed': 'The sidebar is already closed.',
       'result.scrolledUp': 'Scrolled up.',
       'result.scrolledDown': 'Scrolled down.',
       'result.scrolledTop': 'Scrolled to the top.',
@@ -93,7 +97,7 @@ window.__ModuleLoader__.load({
       'hud.voiceSettings': '语音设置',
       'hud.providerCloud': '{name} · 云端',
       'hud.providerLocal': '{name} · 本地',
-      'hud.hint': '试试“打开插件”、“新会话”或“停止聆听”。',
+      'hud.hint': '试试“打开插件”、“关闭侧边栏”或“停止聆听”。',
       'hud.hintUnavailable': '启用语音输入后，Deep Dive 会自动开始聆听。',
       'hud.hintPaused': '页面重新可见后会继续聆听。',
       'notice.permission': '麦克风权限被拒绝。请允许访问后重试。',
@@ -125,6 +129,10 @@ window.__ModuleLoader__.load({
       'result.layoutUnavailable': 'Harness 导航当前不可用。',
       'result.openedChat': '已回到对话。',
       'result.toggledSidebar': '已切换侧边栏。',
+      'result.openedSidebar': '已打开侧边栏。',
+      'result.closedSidebar': '已关闭侧边栏。',
+      'result.sidebarAlreadyOpen': '侧边栏本来就是打开的。',
+      'result.sidebarAlreadyClosed': '侧边栏本来就是关闭的。',
       'result.scrolledUp': '已向上滚动。',
       'result.scrolledDown': '已向下滚动。',
       'result.scrolledTop': '已滚动到顶部。',
@@ -275,13 +283,45 @@ window.__ModuleLoader__.load({
       return error && typeof error.message === 'string' ? error.message : String(error);
     }
 
+    const GERUND_VERBS = {
+      bringing: 'bring', closing: 'close', collapsing: 'collapse', creating: 'create', dismissing: 'dismiss',
+      displaying: 'display', ending: 'end', expanding: 'expand', exiting: 'exit', going: 'go', hiding: 'hide',
+      launching: 'launch', minimizing: 'minimize', opening: 'open', retracting: 'retract', revealing: 'reveal',
+      scrolling: 'scroll', showing: 'show', shutting: 'shut', starting: 'start', stopping: 'stop',
+      switching: 'switch', taking: 'take', toggling: 'toggle', turning: 'turn',
+    };
+
     function normalizeTranscript(raw) {
       let text = String(raw ?? '').trim().toLowerCase();
       text = text.replace(/^[\s“”"'`]+|[\s“”"'`]+$/g, '');
-      text = text.replace(/^(?:hey|hi|ok|okay)\s+deep\s+dive[,\s]+/i, '');
-      text = text.replace(/^please\s+/i, '');
+      text = text.replace(/^(?:(?:hey|hi|ok|okay)\s+)?deep\s+dive[,\s]+/i, '');
+      // Strip common lead-ins repeatedly so "could you please..." and
+      // "I want you to..." reach the same compact command as the bare phrase.
+      for (let pass = 0; pass < 4; pass += 1) {
+        const before = text;
+        text = text.replace(/^(?:please|pls|kindly|maybe|just|well|alright|okay|ok|so)[,\s]+/i, '');
+        text = text.replace(/^(?:would|do)\s+you\s+mind\s+/i, '');
+        text = text.replace(/^(?:can|could|would|will|may)\s+(?:you|i)\s+(?:please\s+)?/i, '');
+        text = text.replace(/^i\s+(?:want|need)\s+(?:you\s+)?to\s+/i, '');
+        text = text.replace(/^i(?:'d|\s+would)\s+like\s+(?:you\s+)?to\s+/i, '');
+        text = text.replace(/^(?:help\s+me\s+(?:to\s+)?|go\s+ahead\s+and\s+)/i, '');
+        if (text === before) break;
+      }
+      const gerund = text.match(/^([a-z]+ing)\b\s*/);
+      if (gerund && GERUND_VERBS[gerund[1]]) {
+        text = `${GERUND_VERBS[gerund[1]]} ${text.slice(gerund[0].length)}`;
+      }
+      text = text.replace(/^take\s+me\s+back\s+to\s+/i, 'back to ');
+      text = text.replace(/^(?:take\s+me\s+to|bring\s+up|pull\s+up)\s+/i, 'open ');
+      text = text.replace(/^(show|bring|give)\s+me\s+/i, '$1 ');
+      text = text.replace(/\bside[\s_-]?bar\b/g, 'sidebar');
       text = text.replace(/[.!?,;:]+$/g, '');
-      text = text.replace(/[,\s]+please$/i, '');
+      for (let pass = 0; pass < 3; pass += 1) {
+        const before = text;
+        text = text.replace(/[,\s]+(?:please|for\s+me|now)$/i, '');
+        text = text.replace(/[.!?,;:]+$/g, '');
+        if (text === before) break;
+      }
       return text.replace(/\s+/g, ' ').trim();
     }
 
@@ -343,9 +383,25 @@ window.__ModuleLoader__.load({
         || /^(?:返回|回到|打开)(?:当前)?对话$/.test(text)) {
         return { kind: 'local', name: 'chat' };
       }
-      if (/^(?:(?:toggle|show|hide|open|close)\s+)?(?:the\s+)?(?:(?:left|navigation)\s+)?sidebar$/.test(text)
-        || /^(?:切换|显示|隐藏|打开|关闭)侧边栏$/.test(text)) {
-        return { kind: 'local', name: 'sidebar' };
+      const sidebarShape = '(?:the\\s+)?(?:(?:left|navigation|nav)\\s+)*(?:sidebar(?:\\s+panel)?|side\\s+panel|nav(?:igation)?\\s+panel|left\\s+panel)';
+      const sidebarVerb = '(open|show|expand|reveal|display|unhide|bring\\s+(?:up|back)|turn\\s+on|close|hide|collapse|shut|retract|dismiss|minimize|turn\\s+off|toggle|switch)';
+      match = text.match(new RegExp(`^${sidebarVerb}\\s+${sidebarShape}$`));
+      if (match === null) match = text.match(/^(打开|开启|显示|展开|关闭|隐藏|收起|折叠|切换|切换一下)\s*(?:左侧|左边|导航)?的?\s*(?:侧边栏|侧栏|側邊欄|側欄|侧边面板)$/);
+      if (match !== null) {
+        const verb = match[1];
+        let action = 'toggle';
+        if (/^(?:open|show|expand|reveal|display|unhide|bring\s+(?:up|back)|turn\s+on)$/.test(verb)
+          || /^(?:打开|开启|显示|展开)$/.test(verb)) {
+          action = 'open';
+        } else if (/^(?:close|hide|collapse|shut|retract|dismiss|minimize|turn\s+off)$/.test(verb)
+          || /^(?:关闭|隐藏|收起|折叠)$/.test(verb)) {
+          action = 'close';
+        }
+        return { kind: 'local', name: 'sidebar', action };
+      }
+      if (new RegExp(`^${sidebarShape}$`).test(text)
+        || /^(?:左侧|左边|导航)?的?(?:侧边栏|侧栏|側邊欄|側欄|侧边面板)$/.test(text)) {
+        return { kind: 'local', name: 'sidebar', action: 'toggle' };
       }
       if (/^(?:scroll\s+to\s+(?:the\s+)?top|go\s+to\s+(?:the\s+)?top|back\s+to\s+top)$/.test(text)
         || /^(?:滚动到|回到)顶部$/.test(text)) {
@@ -595,14 +651,17 @@ window.__ModuleLoader__.load({
       let lastSessionId = null;
       const pointer = { x: typeof window === 'undefined' ? 0 : window.innerWidth / 2, y: typeof window === 'undefined' ? 0 : window.innerHeight / 2 };
       const pointerSubscribers = new Set();
+      let pointerMotion = null;
 
       const pointerListeners = {
         move: (event) => {
+          if (pointerMotion) return;
           pointer.x = event.clientX;
           pointer.y = event.clientY;
           for (const listener of [...pointerSubscribers]) listener(pointer);
         },
         down: (event) => {
+          if (pointerMotion) return;
           pointer.x = event.clientX;
           pointer.y = event.clientY;
           for (const listener of [...pointerSubscribers]) listener(pointer);
@@ -638,6 +697,129 @@ window.__ModuleLoader__.load({
       function subscribePointer(listener) {
         pointerSubscribers.add(listener);
         return () => { pointerSubscribers.delete(listener); };
+      }
+
+      function prefersReducedMotion() {
+        return typeof window.matchMedia === 'function'
+          && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      }
+
+      function cancelPointerMotion() {
+        const motion = pointerMotion;
+        if (!motion) return;
+        pointerMotion = null;
+        if (typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(motion.frame);
+        motion.resolve(false);
+      }
+
+      function movePointerTo(x, y, duration = 420) {
+        cancelPointerMotion();
+        if (duration <= 0 || prefersReducedMotion() || typeof window.requestAnimationFrame !== 'function') {
+          pointer.x = x;
+          pointer.y = y;
+          notifyPointer();
+          return Promise.resolve(true);
+        }
+        const startX = pointer.x;
+        const startY = pointer.y;
+        const started = performance.now();
+        return new Promise((resolve) => {
+          const motion = { frame: 0, resolve };
+          pointerMotion = motion;
+          const tick = () => {
+            if (pointerMotion !== motion) return;
+            const progress = Math.min(1, (performance.now() - started) / duration);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            pointer.x = startX + (x - startX) * eased;
+            pointer.y = startY + (y - startY) * eased;
+            notifyPointer();
+            if (progress >= 1) {
+              pointerMotion = null;
+              resolve(true);
+              return;
+            }
+            motion.frame = window.requestAnimationFrame(tick);
+          };
+          motion.frame = window.requestAnimationFrame(tick);
+        });
+      }
+
+      function isVisibleTarget(element) {
+        if (!element || typeof element.getBoundingClientRect !== 'function') return false;
+        if (element.disabled === true) return false;
+        const rect = element.getBoundingClientRect();
+        if (rect.width < 2 || rect.height < 2) return false;
+        if (rect.bottom <= 0 || rect.right <= 0 || rect.top >= window.innerHeight || rect.left >= window.innerWidth) return false;
+        if (typeof window.getComputedStyle === 'function') {
+          const style = window.getComputedStyle(element);
+          if (style && (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) < 0.05)) return false;
+        }
+        if (typeof element.closest === 'function' && element.closest('[inert]')) return false;
+        return true;
+      }
+
+      function findVisible(selector) {
+        if (typeof document.querySelectorAll !== 'function') return null;
+        for (const element of document.querySelectorAll(selector)) {
+          if (isVisibleTarget(element)) return element;
+        }
+        return null;
+      }
+
+      function findVisibleButton(label, scope = '', preferText = '') {
+        if (!label) return null;
+        const nodes = document.querySelectorAll(`${scope ? `${scope} ` : ''}button[aria-label]`);
+        const matches = [];
+        for (const element of nodes) {
+          if ((element.getAttribute('aria-label') || '').trim() === label && isVisibleTarget(element)) matches.push(element);
+        }
+        if (preferText) {
+          const withText = matches.find((element) => (element.textContent || '').trim().toLowerCase().includes(preferText.toLowerCase()));
+          if (withText) return withText;
+        }
+        return matches[0] || null;
+      }
+
+      function visibleFirst(elements) {
+        return elements.find((element) => isVisibleTarget(element)) || elements[0];
+      }
+
+      function pointerCenter(element) {
+        const rect = element.getBoundingClientRect();
+        return {
+          x: Math.max(0, Math.min(window.innerWidth - 1, rect.left + rect.width / 2)),
+          y: Math.max(0, Math.min(window.innerHeight - 1, rect.top + rect.height / 2)),
+        };
+      }
+
+      async function movePointerToElement(element, duration = 420) {
+        if (!isVisibleTarget(element)) return false;
+        const center = pointerCenter(element);
+        return await movePointerTo(center.x, center.y, duration);
+      }
+
+      function pulsePointer() {
+        store.set({ pulseSeq: store.getSnapshot().pulseSeq + 1 });
+      }
+
+      function localeLabel(namespace, key) {
+        try {
+          const translate = ctx.locale?.bind?.(namespace);
+          return typeof translate === 'function' ? translate(key) : '';
+        } catch (_error) {
+          return '';
+        }
+      }
+
+      async function pointerClick(element, settleMs = 60) {
+        if (!element) return false;
+        const moved = await movePointerToElement(element);
+        if (!moved || !active) return false;
+        pulsePointer();
+        if (settleMs > 0) await delay(settleMs);
+        if (!active || element.isConnected === false || !isVisibleTarget(element)) return false;
+        element.click();
+        return true;
       }
 
       function noteSession(sessionId) {
@@ -791,6 +973,7 @@ window.__ModuleLoader__.load({
         if (!active) return;
         active = false;
         captureGeneration += 1;
+        cancelPointerMotion();
         stopCapture();
         pausedByVisibility = false;
         store.set({
@@ -986,9 +1169,17 @@ window.__ModuleLoader__.load({
         store.set({ message: result.message, messageTone: result.tone });
       }
 
-      function openPlugins() {
+      async function openPlugins() {
         const nav = ctx.get('pluginNavigation');
         if (!nav?.openList) return { message: t('result.pluginsUnavailable'), tone: 'error' };
+        const label = localeLabel('pluginManager', 'panel');
+        const target = findVisibleButton(label, 'nav') || findVisibleButton(label);
+        if (target) {
+          const clicked = await pointerClick(target);
+          if (!clicked) return undefined;
+          nav.openList();
+          return { message: t('result.openedPlugins'), tone: 'ok' };
+        }
         nav.openList();
         return { message: t('result.openedPlugins'), tone: 'ok' };
       }
@@ -1019,22 +1210,39 @@ window.__ModuleLoader__.load({
 
       async function openSettings() {
         const settingsLabel = /^(?:settings|preferences|设置|設定|configuración|ajustes|paramètres|einstellungen|настройки|configurações)$/i;
-        const direct = [...document.querySelectorAll('button[aria-haspopup="dialog"][aria-label]')]
-          .find((button) => settingsLabel.test(button.getAttribute('aria-label').trim()));
+        const direct = visibleFirst([...document.querySelectorAll('button[aria-haspopup="dialog"][aria-label]')]
+          .filter((button) => settingsLabel.test((button.getAttribute('aria-label') || '').trim())));
         if (direct) {
-          direct.click();
+          if (isVisibleTarget(direct)) {
+            const clicked = await pointerClick(direct);
+            if (!clicked) return undefined;
+          } else {
+            direct.click();
+          }
           return { message: t('result.openedSettings'), tone: 'ok' };
         }
-        const account = [...document.querySelectorAll('button[aria-haspopup="menu"][aria-label]')]
-          .find((button) => /account menu|账号菜单|アカウントメニュー|menu de la cuenta|menú de la cuenta|kontomenü|меню аккаунта|menu da conta/i.test(button.getAttribute('aria-label') || ''));
+        const account = visibleFirst([...document.querySelectorAll('button[aria-haspopup="menu"][aria-label]')]
+          .filter((button) => /account menu|账号菜单|アカウントメニュー|menu de la cuenta|menú de la cuenta|kontomenü|меню аккаунта|menu da conta/i.test(button.getAttribute('aria-label') || '')));
         if (account) {
-          if (account.getAttribute('aria-expanded') !== 'true') account.click();
+          if (account.getAttribute('aria-expanded') !== 'true') {
+            if (isVisibleTarget(account)) {
+              const clicked = await pointerClick(account);
+              if (!clicked) return undefined;
+            } else {
+              account.click();
+            }
+          }
           const item = await waitFor(() => {
-            return [...document.querySelectorAll('[role="menuitem"]')]
-              .find((element) => settingsLabel.test((element.textContent || '').trim()));
+            return visibleFirst([...document.querySelectorAll('[role="menuitem"]')]
+              .filter((element) => settingsLabel.test((element.textContent || '').trim())));
           }, 900, 50);
           if (item) {
-            item.click();
+            if (isVisibleTarget(item)) {
+              const clicked = await pointerClick(item);
+              if (!clicked) return undefined;
+            } else {
+              item.click();
+            }
             return { message: t('result.openedSettings'), tone: 'ok' };
           }
         }
@@ -1060,9 +1268,16 @@ window.__ModuleLoader__.load({
         return { message: t('result.openedWorkspace', { name: matches[0].item.title }), tone: 'ok' };
       }
 
-      function scrollConversation(direction) {
+      async function scrollConversation(direction) {
         const scroller = findConversationScroll();
         if (!scroller) return { message: t('result.noConversationScroll'), tone: 'error' };
+        if (isVisibleTarget(scroller)) {
+          const moved = await movePointerToElement(scroller, 320);
+          if (!moved) return undefined;
+          pulsePointer();
+          await delay(40);
+          if (!active) return undefined;
+        }
         if (direction === 'top') { scroller.scrollTo({ top: 0, behavior: 'smooth' }); return { message: t('result.scrolledTop'), tone: 'ok' }; }
         if (direction === 'bottom') { scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' }); return { message: t('result.scrolledBottom'), tone: 'ok' }; }
         const delta = Math.max(260, Math.round(scroller.clientHeight * 0.78)) * (direction === 'up' ? -1 : 1);
@@ -1070,10 +1285,36 @@ window.__ModuleLoader__.load({
         return { message: t(direction === 'up' ? 'result.scrolledUp' : 'result.scrolledDown'), tone: 'ok' };
       }
 
+      async function runSidebarCommand(action) {
+        const layout = ctx.get('layout');
+        const collapsed = Boolean(document.querySelector('[data-sidebar-collapsed]'));
+        if (action === 'open' && !collapsed) {
+          return { message: t('result.sidebarAlreadyOpen'), tone: 'info' };
+        }
+        if (action === 'close' && collapsed) {
+          return { message: t('result.sidebarAlreadyClosed'), tone: 'info' };
+        }
+        const target = collapsed
+          ? findVisible('[data-sidebar-opener]') || findVisible('[data-sidebar-toggle]')
+          : findVisible('[data-sidebar-toggle]');
+        if (target) {
+          const clicked = await pointerClick(target);
+          if (!clicked) return undefined;
+        } else if (layout?.toggleSidebar) {
+          layout.toggleSidebar();
+        } else {
+          return { message: t('result.layoutUnavailable'), tone: 'error' };
+        }
+        if (action === 'open') return { message: t('result.openedSidebar'), tone: 'ok' };
+        if (action === 'close') return { message: t('result.closedSidebar'), tone: 'ok' };
+        return { message: t('result.toggledSidebar'), tone: 'ok' };
+      }
+
       async function runLocalCommand(command) {
         if (command.name === 'plugins') return openPlugins();
         if (command.name === 'updates') {
-          const result = openPlugins();
+          const result = await openPlugins();
+          if (!result) return undefined;
           if (result.tone === 'error') return result;
           return { message: t('result.updates'), tone: 'ok' };
         }
@@ -1082,9 +1323,16 @@ window.__ModuleLoader__.load({
         if (command.name === 'settings') return await openSettings();
         if (command.name === 'workspace') return await openWorkspace(command.arg);
         if (command.name === 'new-session') {
-          const uiWorkspace = ctx.get('uiWorkspace');
-          if (!uiWorkspace?.startSession) return { message: t('result.workspacesUnavailable'), tone: 'error' };
-          uiWorkspace.startSession();
+          const label = localeLabel('sidebar', 'session.new.label');
+          const target = findVisibleButton(label, '', localeLabel('sidebar', 'session.new'));
+          if (target) {
+            const clicked = await pointerClick(target);
+            if (!clicked) return undefined;
+          } else {
+            const uiWorkspace = ctx.get('uiWorkspace');
+            if (!uiWorkspace?.startSession) return { message: t('result.workspacesUnavailable'), tone: 'error' };
+            uiWorkspace.startSession();
+          }
           return { message: t('result.newSession'), tone: 'ok' };
         }
         if (command.name === 'chat') {
@@ -1093,14 +1341,9 @@ window.__ModuleLoader__.load({
           layout.selectPanel(null);
           return { message: t('result.openedChat'), tone: 'ok' };
         }
-        if (command.name === 'sidebar') {
-          const layout = ctx.get('layout');
-          if (!layout?.toggleSidebar) return { message: t('result.layoutUnavailable'), tone: 'error' };
-          layout.toggleSidebar();
-          return { message: t('result.toggledSidebar'), tone: 'ok' };
-        }
+        if (command.name === 'sidebar') return await runSidebarCommand(command.action);
         if (command.name === 'scroll' || command.name === 'scroll-top' || command.name === 'scroll-bottom') {
-          return scrollConversation(command.name === 'scroll' ? command.arg : command.name === 'scroll-top' ? 'top' : 'bottom');
+          return await scrollConversation(command.name === 'scroll' ? command.arg : command.name === 'scroll-top' ? 'top' : 'bottom');
         }
         return { message: t('result.commandFailed', { message: command.name }), tone: 'error' };
       }
@@ -1116,6 +1359,7 @@ window.__ModuleLoader__.load({
         disposed = true;
         active = false;
         captureGeneration += 1;
+        cancelPointerMotion();
         stopCapture();
         document.removeEventListener('visibilitychange', visibility);
         window.removeEventListener('pointermove', pointerListeners.move);
@@ -1221,6 +1465,7 @@ window.__ModuleLoader__.load({
         store, dispose, toggle, activate, deactivate, retry, openVoiceSettings, requestVoiceSettings,
         noteSession, subscribePointer, getPointer: () => pointer,
         get phase() { return store.getSnapshot().phase; },
+        __test: { routeTranscript },
       };
     }
 

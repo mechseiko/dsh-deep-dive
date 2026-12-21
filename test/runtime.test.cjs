@@ -8,6 +8,19 @@ let definition;
 const cleanups = [];
 const registrations = [];
 const injections = [];
+let sidebarCollapsed = false;
+let sidebarToggleClicks = 0;
+let layoutToggleCalls = 0;
+const sidebarToggle = {
+  disabled: false,
+  getBoundingClientRect: () => ({ width: 28, height: 28, left: 12, top: 12, right: 40, bottom: 40 }),
+  getAttribute: (name) => (name === 'aria-label' ? 'Collapse sidebar' : null),
+  closest: () => null,
+  click() {
+    sidebarToggleClicks += 1;
+    sidebarCollapsed = !sidebarCollapsed;
+  },
+};
 const sandbox = {
   window: { __ModuleLoader__: { load(value) { definition = value; } }, innerWidth: 1280, innerHeight: 800,
     addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout },
@@ -17,7 +30,8 @@ const sandbox = {
   document: {
     visibilityState: 'visible',
     documentElement: { setAttribute() {}, removeAttribute() {} },
-    querySelector() { return null; }, querySelectorAll() { return []; },
+    querySelector(selector) { return selector === '[data-sidebar-collapsed]' && sidebarCollapsed ? {} : null; },
+    querySelectorAll(selector) { return selector === '[data-sidebar-toggle]' ? [sidebarToggle] : []; },
     addEventListener() {}, removeEventListener() {}, body: {},
   },
 };
@@ -53,7 +67,7 @@ const ctx = {
   inject(deps, callback) { injections.push({ deps, callback }); return { dispose() {} }; },
   get(name) {
     if (name === 'sessions') return { list: { getSnapshot: () => ({ ids: [], byId: {} }) }, retainInfo: () => ({ getSnapshot: () => ({ retainedBy: {} }) }), scope: () => undefined };
-    if (name === 'layout') return { panelInfo: { getSnapshot: () => ({ activePanelId: null }) }, selectPanel() {}, toggleSidebar() {} };
+    if (name === 'layout') return { panelInfo: { getSnapshot: () => ({ activePanelId: null }) }, selectPanel() {}, toggleSidebar() { layoutToggleCalls += 1; } };
     if (name === 'workspaces') return { list: { getSnapshot: () => ({ items: [] }) } };
     if (name === 'uiWorkspace' || name === 'pluginNavigation') return undefined;
     return undefined;
@@ -80,8 +94,44 @@ assert.equal(runtime.store.getSnapshot().voiceReady, false);
 runtime.toggle('session-1');
 assert.equal(runtime.store.getSnapshot().active, false);
 assert.equal(runtime.store.getSnapshot().phase, 'idle');
-let thrown;
-try { for (const cleanup of cleanups) if (typeof cleanup === 'function') cleanup(); }
-catch (error) { thrown = error; }
-assert.equal(thrown, undefined, thrown && thrown.stack);
-console.log('runtime smoke passed');
+(async () => {
+  try {
+    runtime.toggle('session-1');
+    assert.equal(runtime.store.getSnapshot().active, true);
+    const before = { ...runtime.getPointer() };
+
+    await runtime.__test.routeTranscript('close sidebar');
+    assert.equal(sidebarToggleClicks, 1);
+    assert.equal(sidebarCollapsed, true);
+    assert.equal(runtime.store.getSnapshot().message, 'Closed the sidebar.');
+    assert.equal(runtime.store.getSnapshot().messageTone, 'ok');
+    assert.deepEqual({ ...runtime.getPointer() }, { x: 26, y: 26 });
+    assert.notDeepEqual({ ...runtime.getPointer() }, before);
+    assert.equal(layoutToggleCalls, 0, 'the pointer clicks the sidebar control instead of toggling the service');
+
+    await runtime.__test.routeTranscript('close sidebar');
+    assert.equal(sidebarToggleClicks, 1, 'closing an already-closed sidebar must not open it');
+    assert.equal(runtime.store.getSnapshot().message, 'The sidebar is already closed.');
+    assert.equal(runtime.store.getSnapshot().messageTone, 'info');
+
+    await runtime.__test.routeTranscript('open sidebar');
+    assert.equal(sidebarToggleClicks, 2);
+    assert.equal(sidebarCollapsed, false);
+    assert.equal(runtime.store.getSnapshot().message, 'Opened the sidebar.');
+
+    await runtime.__test.routeTranscript('open the sidebar');
+    assert.equal(sidebarToggleClicks, 2);
+    assert.equal(runtime.store.getSnapshot().message, 'The sidebar is already open.');
+
+    runtime.toggle('session-1');
+    assert.equal(runtime.store.getSnapshot().active, false);
+    let thrown;
+    try { for (const cleanup of cleanups) if (typeof cleanup === 'function') cleanup(); }
+    catch (error) { thrown = error; }
+    assert.equal(thrown, undefined, thrown && thrown.stack);
+    console.log('runtime smoke passed');
+  } catch (error) {
+    console.error(error);
+    process.exitCode = 1;
+  }
+})();
