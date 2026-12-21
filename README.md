@@ -41,7 +41,7 @@ https://github.com/mechseiko/dsh-deep-dive
 
 **From npm**
 
-The package name is `@mechseiko/dsh-deep-dive`. Enter it once the npm release is published:
+Install from [npm](https://www.npmjs.com/package/@mechseiko/dsh-deep-dive), or enter the package name:
 
 ```text
 @mechseiko/dsh-deep-dive
