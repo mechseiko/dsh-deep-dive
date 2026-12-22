@@ -1,6 +1,6 @@
 # Deep dive
 
-Deep Dive is a voice-first way to operate the DeepSeek Harness app. Turn it on from the whale button beside the composer controls or from the whale button in the expanded sidebar footer, then talk. The pointer inside the DSH window is replaced by a DeepSeek whale pointer while Deep Dive is on. For local UI commands it can move that whale to the relevant DSH control and click it.
+Deep Dive is a voice-first way to operate the DeepSeek Harness app. Turn it on from the whale button beside the composer controls or from the whale button in the expanded sidebar footer, then talk. The pointer inside the DSH window is replaced by a DeepSeek whale pointer whenever Deep Dive is enabled. For local UI commands it can move that whale to the relevant DSH control and click it.
 
 Deep Dive does not start a second speech recognizer. It uses the same Voice input plugin, speech providers, and selected language. Enable **Voice input** first; if recognition is not ready, the Deep Dive panel offers a shortcut to Voice input settings.
 
@@ -43,7 +43,7 @@ Only unmatched sentences are sent as normal user messages through the harness Co
 - Deep Dive captures only while it is active and the page is visible. It does not stream the screen.
 - Common navigation commands are matched deterministically and locally before the agent fallback. Unrecognized sentences become ordinary agent turns, which use model tokens and the current session's context.
 - One utterance is handled at a time. Listening resumes after the command has been dispatched.
-- The whale pointer is drawn inside the DSH page and can animate to and click local DSH controls. It does not open a second browser, move the operating-system pointer, or operate apps outside DSH. While Deep Dive is on, the replacement pointer also covers native text and resize cursor shapes.
+- The whale pointer is drawn inside the DSH page and can animate to and click local DSH controls. It does not open a second browser, move the operating-system pointer, or operate apps outside DSH. While Deep Dive is enabled, the replacement pointer also covers native text and resize cursor shapes.
 - Deep Dive pauses when the page is hidden, when the speech provider becomes unavailable, and when the plugin is disabled. A permission denial needs **Retry** after access is allowed.
 - Deep Dive is a DSH-only client plugin. It requires the Voice input bundle and does not work in other applications.
 

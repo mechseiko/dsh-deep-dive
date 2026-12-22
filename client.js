@@ -1518,10 +1518,9 @@ window.__ModuleLoader__.load({
 
       React.useEffect(() => {
         const root = document.documentElement;
-        if (state.active) root.setAttribute('data-dsh-deep-dive', 'on');
-        else root.removeAttribute('data-dsh-deep-dive');
+        root.setAttribute('data-dsh-deep-dive', 'on');
         return () => { root.removeAttribute('data-dsh-deep-dive'); };
-      }, [state.active]);
+      }, []);
 
       React.useEffect(() => {
         const was = wasActive.current;
@@ -1546,14 +1545,13 @@ window.__ModuleLoader__.load({
       }, [state.active]);
 
       React.useEffect(() => {
-        if (!state.active) return undefined;
         const apply = (point) => {
           const node = cursorRef.current;
           if (node) node.style.transform = `translate3d(${point.x - 16}px, ${point.y - 12}px, 0)`;
         };
         apply(runtime.getPointer());
         return runtime.subscribePointer(apply);
-      }, [runtime, state.active]);
+      }, [runtime]);
 
       React.useEffect(() => {
         if (!state.active) return undefined;
@@ -1608,34 +1606,36 @@ window.__ModuleLoader__.load({
         state.message || '',
       ].filter(Boolean).join('. ');
 
-      const layer = state.active ? h('div', { className: 'dd-layer' },
+      const hud = state.active ? h('section', {
+        className: 'dd-hud', 'data-phase': phase, role: 'region', 'aria-label': t('button.label'),
+        ref: hudRef, tabIndex: -1,
+        onKeyDown: (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            runtime.deactivate();
+          }
+        },
+      },
+        h('span', { className: 'dd-sr-only', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' }, liveText),
+        h('div', { className: 'dd-head' },
+          h('span', { className: 'dd-brand' }, h(WhaleMark, { size: 20 }), h('span', null, t('button.label'))),
+          status,
+          provider ? h('span', { className: 'dd-provider', title: provider }, provider) : null,
+          h('button', {
+            type: 'button', className: 'dd-end', onClick: () => runtime.deactivate(),
+          }, t('hud.end'))),
+        h('div', { className: 'dd-body' },
+          state.transcript ? h('div', { className: 'dd-section' },
+            h('span', { className: 'dd-caption' }, t('hud.transcript')),
+            h('p', { className: 'dd-transcript' }, state.transcript)) : null,
+          message ? h('p', { className: 'dd-message', 'data-tone': tone || 'info' }, message) : null,
+          actions.length > 0 ? h('div', { className: 'dd-actions' }, actions) : null)) : null;
+
+      const layer = h('div', { className: 'dd-layer' },
         h('div', { className: 'dd-ripple-layer', ref: rippleRef, 'aria-hidden': true }),
         h('div', { className: 'dd-cursor', ref: cursorRef, 'aria-hidden': true }, h(CursorArt)),
-        h('section', {
-          className: 'dd-hud', 'data-phase': phase, role: 'region', 'aria-label': t('button.label'),
-          ref: hudRef, tabIndex: -1,
-          onKeyDown: (event) => {
-            if (event.key === 'Escape') {
-              event.preventDefault();
-              event.stopPropagation();
-              runtime.deactivate();
-            }
-          },
-        },
-          h('span', { className: 'dd-sr-only', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' }, liveText),
-          h('div', { className: 'dd-head' },
-            h('span', { className: 'dd-brand' }, h(WhaleMark, { size: 20 }), h('span', null, t('button.label'))),
-            status,
-            provider ? h('span', { className: 'dd-provider', title: provider }, provider) : null,
-            h('button', {
-              type: 'button', className: 'dd-end', onClick: () => runtime.deactivate(),
-            }, t('hud.end'))),
-          h('div', { className: 'dd-body' },
-            state.transcript ? h('div', { className: 'dd-section' },
-              h('span', { className: 'dd-caption' }, t('hud.transcript')),
-              h('p', { className: 'dd-transcript' }, state.transcript)) : null,
-            message ? h('p', { className: 'dd-message', 'data-tone': tone || 'info' }, message) : null,
-            actions.length > 0 ? h('div', { className: 'dd-actions' }, actions) : null))) : null;
+        hud);
 
       return ReactDOM.createPortal(
         h(React.Fragment, null, h('style', { 'data-deep-dive-style': '' }, CSS), layer),

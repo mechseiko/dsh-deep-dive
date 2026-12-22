@@ -2,7 +2,7 @@
 
 **Talk to DeepSeek Harness. It opens, navigates, and hands the real work to your agent.**
 
-Deep Dive is a voice layer for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It is a local DSH plugin: it reuses the **Voice input** plugin's speech service, replaces the pointer with a DeepSeek whale while the mode is on, understands common commands locally before deciding what to do, uses the whale cursor to click the matching DSH control for supported UI commands, and sends everything else to the current conversation.
+Deep Dive is a voice layer for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It is a local DSH plugin: it reuses the **Voice input** plugin's speech service, replaces the pointer with a DeepSeek whale whenever it is enabled, understands common commands locally before deciding what to do, uses the whale cursor to click the matching DSH control for supported UI commands, and sends everything else to the current conversation.
 
 - [Repository](https://github.com/mechseiko/dsh-deep-dive)
 - [Issues](https://github.com/mechseiko/dsh-deep-dive/issues)
@@ -14,7 +14,7 @@ Deep Dive is an unofficial community plugin. It is not affiliated with or endors
 ## What it does
 
 - Adds a whale button to the composer and, in the expanded sidebar, a whale launcher that works from Plugins and Settings too.
-- Replaces cursor shapes inside the DSH window with a DeepSeek whale while Deep Dive is on.
+- Replaces cursor shapes inside the DSH window with a DeepSeek whale whenever Deep Dive is enabled.
 - Shows a compact overlay with live voice status, the speech provider, the last transcript, and the result.
 - Handles common navigation commands deterministically without a model call; sidebar, Plugins, Settings, New session, and scroll commands also drive the whale cursor.
 - Recognizes polite phrasing such as “could you close the sidebar?” locally, so known navigation commands do not become agent turns.
@@ -55,7 +55,7 @@ Enter the absolute path to this folder. After installation, keep **Voice input**
 ## Use it
 
 1. Open a conversation, or start Deep Dive from the whale button in the expanded sidebar footer.
-2. Select the whale button. The pointer becomes a whale and the overlay appears.
+2. Select the whale button. The voice HUD appears.
 3. Speak a command. Deep Dive ends the utterance after about a second of silence.
 4. Say **stop listening**, select **End**, or press **Escape** while the overlay has focus to turn the mode off.
 
@@ -104,7 +104,7 @@ See [SECURITY.md](SECURITY.md) for the full security model and reporting instruc
 - Uses the system-default microphone; the selected provider and language come from Voice input.
 - Handles one utterance at a time and resumes listening after each command.
 - Requires Voice input for recognition.
-- The cursor replacement covers native text and resize cursor shapes while active.
+- The cursor replacement covers native text and resize cursor shapes whenever Deep Dive is enabled.
 
 ## Development
 
