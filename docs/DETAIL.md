@@ -13,6 +13,10 @@ Deep Dive does not start a second speech recognizer. It uses the same Voice inpu
 
 An utterance finishes after about a second of silence. While listening, the panel shows what you said, the provider in use, and what happened next. If the recording or transcript is empty, the panel says so instead of leaving stale text. Deep Dive pauses capture while the DSH page is hidden and resumes when the page is visible again.
 
+## Right sidebar sizing
+
+DSH presents the right sidebar fullscreen when its frame is narrower than 768 px, which browser zoom can trigger. In that presentation Deep Dive adds a drag grip to the panel's left edge. Drag it to decide how much of the window the panel occupies; the width is remembered for later fullscreen sessions. At wider widths, use DSH's normal rightbar divider.
+
 ## Local commands
 
 These commands are handled inside DSH without a model call. Deep Dive normalizes case, punctuation, polite lead-ins (“could you…”, “would you mind…”, “please…”, “take me to…”), and common speech-recognition spacing such as “side bar” before matching. If a local command is recognized, it is not also sent to the agent.

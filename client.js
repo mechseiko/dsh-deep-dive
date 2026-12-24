@@ -15,6 +15,7 @@ window.__ModuleLoader__.load({
       'button.aria': 'Turn Deep Dive voice mode on or off',
       'button.title': 'Deep Dive — talk to operate the harness',
       'button.titleActive': 'Deep Dive is on. Say “stop listening” to end.',
+      'rightbar.resize': 'Resize the right sidebar',
       'phase.idle': 'Idle',
       'phase.starting': 'Starting microphone…',
       'phase.listening': 'Listening',
@@ -82,6 +83,7 @@ window.__ModuleLoader__.load({
       'button.aria': '开启或关闭 Deep Dive 语音模式',
       'button.title': 'Deep Dive——用语音操作 Harness',
       'button.titleActive': 'Deep Dive 已开启。说“停止聆听”即可结束。',
+      'rightbar.resize': '调整右侧栏宽度',
       'phase.idle': '空闲',
       'phase.starting': '正在启动麦克风…',
       'phase.listening': '正在聆听',
@@ -193,6 +195,13 @@ window.__ModuleLoader__.load({
       .dd-footer:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
       .dd-footer[aria-pressed='true'] { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); color: var(--dsw-alias-label-primary); }
       @keyframes dd-breathe { 0%, 100% { opacity: 0.72; transform: translateY(0); } 50% { opacity: 1; transform: translateY(1px); } }
+      @media (max-width: 767.98px) {
+        html [data-sidebar-right-panel='fullscreen'] { --dsh-sidebar-right-panel-width: var(--dd-rightbar-fullscreen-width, calc(100vw + 1px)) !important; }
+      }
+      .dd-rightbar-grip { position: fixed; z-index: 4; width: 14px; height: 64px; margin: 0; padding: 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 92%, transparent); color: var(--dsw-alias-label-secondary); box-shadow: 0 4px 18px color-mix(in srgb, var(--dsw-alias-label-primary) 18%, transparent); pointer-events: auto; touch-action: none; transform: translateY(-50%); cursor: col-resize; display: flex; align-items: center; justify-content: center; opacity: 0.78; transition: opacity 120ms ease, background 120ms ease, color 120ms ease; }
+      .dd-rightbar-grip::before { content: ''; width: 3px; height: 26px; border-radius: 2px; background: repeating-linear-gradient(to bottom, currentColor 0 4px, transparent 4px 8px); opacity: 0.75; }
+      .dd-rightbar-grip:hover, .dd-rightbar-grip:focus-visible { opacity: 1; color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 96%, transparent); }
+      .dd-rightbar-grip:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
       @media (max-width: 760px) {
         .dd-toggle { padding: 0 7px; }
         .dd-provider { display: none; }
@@ -822,6 +831,45 @@ window.__ModuleLoader__.load({
         return true;
       }
 
+      const rightbarWidthKey = 'dsh.deepDive.rightbarFullscreenWidth';
+      let rightbarWidthPreference;
+      try {
+        const raw = window.localStorage?.getItem(rightbarWidthKey);
+        const numeric = raw === null || raw === undefined ? NaN : Number(raw);
+        rightbarWidthPreference = Number.isFinite(numeric) && numeric > 0 ? numeric : undefined;
+      } catch (_error) {
+        rightbarWidthPreference = undefined;
+      }
+
+      function applyRightbarWidthPreference() {
+        if (rightbarWidthPreference === undefined) return;
+        const viewport = Math.max(1, window.innerWidth || 0);
+        const minimum = Math.min(300, viewport);
+        const width = Math.max(minimum, Math.min(viewport, rightbarWidthPreference));
+        try {
+          document.documentElement?.style?.setProperty('--dd-rightbar-fullscreen-width', `${Math.round(width)}px`);
+        } catch (_error) { /* keep the built-in fullscreen width */ }
+      }
+
+      function setRightbarWidth(width, persist = false) {
+        const numeric = Number(width);
+        if (!Number.isFinite(numeric)) return;
+        const viewport = Math.max(1, window.innerWidth || 0);
+        const minimum = Math.min(300, viewport);
+        rightbarWidthPreference = Math.max(minimum, Math.min(viewport, Math.round(numeric)));
+        applyRightbarWidthPreference();
+        if (persist) {
+          try { window.localStorage?.setItem(rightbarWidthKey, String(rightbarWidthPreference)); } catch (_error) { /* storage is optional */ }
+        }
+      }
+
+      function clearRightbarWidth() {
+        try { document.documentElement?.style?.removeProperty('--dd-rightbar-fullscreen-width'); } catch (_error) { /* no root style */ }
+      }
+
+      applyRightbarWidthPreference();
+      window.addEventListener('resize', applyRightbarWidthPreference);
+
       function noteSession(sessionId) {
         if (!sessionId) return;
         const sessions = ctx.get('sessions');
@@ -1364,6 +1412,8 @@ window.__ModuleLoader__.load({
         document.removeEventListener('visibilitychange', visibility);
         window.removeEventListener('pointermove', pointerListeners.move);
         window.removeEventListener('pointerdown', pointerListeners.down, true);
+        window.removeEventListener('resize', applyRightbarWidthPreference);
+        clearRightbarWidth();
         pointerSubscribers.clear();
         store.set({ active: false, phase: 'idle', level: 0, transcript: '', message: '', messageTone: '' });
       };
@@ -1464,6 +1514,7 @@ window.__ModuleLoader__.load({
       return {
         store, dispose, toggle, activate, deactivate, retry, openVoiceSettings, requestVoiceSettings,
         noteSession, subscribePointer, getPointer: () => pointer,
+        setRightbarWidth,
         get phase() { return store.getSnapshot().phase; },
         __test: { routeTranscript },
       };
@@ -1495,6 +1546,117 @@ window.__ModuleLoader__.load({
         title: state.active ? t('button.titleActive') : t('button.title'),
         onClick: () => runtime.toggle(),
       }, h(WhaleMark, { size: 18 }));
+    }
+
+    function fullscreenRightbar() {
+      const narrow = typeof window.matchMedia === 'function'
+        ? window.matchMedia('(max-width: 767.98px)').matches
+        : window.innerWidth < 768;
+      if (!narrow) return undefined;
+      const panels = document.querySelectorAll('[data-sidebar-right-panel="fullscreen"][data-sidebar-right-open]');
+      for (const panel of panels) {
+        if (panel.closest?.('[inert]')) continue;
+        const rect = panel.getBoundingClientRect();
+        if (rect.width < 2 || rect.height < 2) continue;
+        const style = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(panel) : undefined;
+        if (style && (style.display === 'none' || style.visibility === 'hidden')) continue;
+        return { panel, rect };
+      }
+      return undefined;
+    }
+
+    function RightbarResizeGrip({ runtime, t }) {
+      const [position, setPosition] = React.useState(null);
+      const drag = React.useRef(null);
+      const measure = React.useCallback(() => {
+        const hit = fullscreenRightbar();
+        setPosition((current) => {
+          if (!hit) return current === null ? current : null;
+          const next = { left: hit.rect.left, top: hit.rect.top + hit.rect.height / 2 };
+          if (current && current.left === next.left && current.top === next.top) return current;
+          return next;
+        });
+      }, []);
+
+      React.useEffect(() => {
+        measure();
+        const timer = window.setInterval(measure, 250);
+        window.addEventListener('resize', measure);
+        return () => {
+          window.clearInterval(timer);
+          window.removeEventListener('resize', measure);
+        };
+      }, [measure]);
+
+      const onPointerDown = (event) => {
+        if (event.button !== 0) return;
+        const hit = fullscreenRightbar();
+        if (!hit) return;
+        const style = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(hit.panel) : undefined;
+        const parsedMax = Number.parseFloat(style?.maxWidth || '');
+        const maximum = Math.max(1, Math.min(window.innerWidth, Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : window.innerWidth));
+        const minimum = Math.min(300, maximum);
+        event.preventDefault();
+        event.stopPropagation();
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        drag.current = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startWidth: hit.rect.width,
+          min: minimum,
+          max: maximum,
+          width: hit.rect.width,
+          moved: false,
+        };
+      };
+
+      const onPointerMove = (event) => {
+        const state = drag.current;
+        if (!state || state.pointerId !== event.pointerId) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const width = Math.max(state.min, Math.min(state.max, state.startWidth + state.startX - event.clientX));
+        if (width !== state.width) state.moved = true;
+        state.width = width;
+        runtime.setRightbarWidth(width, false);
+        measure();
+      };
+
+      const finish = (event) => {
+        const state = drag.current;
+        if (!state || (event && state.pointerId !== event.pointerId)) return;
+        drag.current = null;
+        if (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          try { event.currentTarget.releasePointerCapture?.(event.pointerId); } catch (_error) { /* capture already released */ }
+        }
+        if (state.moved) runtime.setRightbarWidth(state.width, true);
+        measure();
+      };
+
+      const onLostPointerCapture = () => {
+        const state = drag.current;
+        if (!state) return;
+        drag.current = null;
+        if (state.moved) runtime.setRightbarWidth(state.width, true);
+        measure();
+      };
+
+      if (!position) return null;
+      return h('button', {
+        type: 'button',
+        className: 'dd-rightbar-grip',
+        style: { left: `${position.left}px`, top: `${position.top}px` },
+        'aria-label': t('rightbar.resize'),
+        title: t('rightbar.resize'),
+        'data-deep-dive-rightbar-grip': '',
+        onPointerDown,
+        onPointerMove,
+        onPointerUp: finish,
+        onPointerCancel: finish,
+        onLostPointerCapture,
+      });
     }
 
     function DeepDiveOverlay({ runtime, t }) {
@@ -1635,7 +1797,8 @@ window.__ModuleLoader__.load({
       const layer = h('div', { className: 'dd-layer' },
         h('div', { className: 'dd-ripple-layer', ref: rippleRef, 'aria-hidden': true }),
         h('div', { className: 'dd-cursor', ref: cursorRef, 'aria-hidden': true }, h(CursorArt)),
-        hud);
+        hud,
+        h(RightbarResizeGrip, { runtime, t }));
 
       return ReactDOM.createPortal(
         h(React.Fragment, null, h('style', { 'data-deep-dive-style': '' }, CSS), layer),

@@ -11,6 +11,7 @@ const injections = [];
 let sidebarCollapsed = false;
 let sidebarToggleClicks = 0;
 let layoutToggleCalls = 0;
+const storage = new Map();
 const sidebarToggle = {
   disabled: false,
   getBoundingClientRect: () => ({ width: 28, height: 28, left: 12, top: 12, right: 40, bottom: 40 }),
@@ -23,13 +24,14 @@ const sidebarToggle = {
 };
 const sandbox = {
   window: { __ModuleLoader__: { load(value) { definition = value; } }, innerWidth: 1280, innerHeight: 800,
-    addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout },
+    addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout,
+    localStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, String(value)); } } },
   console, setTimeout, clearTimeout, AbortController, Uint8Array, DataView, Promise, performance,
   btoa: (text) => Buffer.from(text, 'binary').toString('base64'),
   navigator: { mediaDevices: { getUserMedia: async () => { throw new Error('unused'); } } },
   document: {
     visibilityState: 'visible',
-    documentElement: { setAttribute() {}, removeAttribute() {} },
+    documentElement: { setAttribute() {}, removeAttribute() {}, style: { values: {}, setProperty(name, value) { this.values[name] = value; }, removeProperty(name) { delete this.values[name]; } } },
     querySelector(selector) { return selector === '[data-sidebar-collapsed]' && sidebarCollapsed ? {} : null; },
     querySelectorAll(selector) { return selector === '[data-sidebar-toggle]' ? [sidebarToggle] : []; },
     addEventListener() {}, removeEventListener() {}, body: {},
@@ -122,6 +124,10 @@ assert.equal(runtime.store.getSnapshot().phase, 'idle');
     await runtime.__test.routeTranscript('open the sidebar');
     assert.equal(sidebarToggleClicks, 2);
     assert.equal(runtime.store.getSnapshot().message, 'The sidebar is already open.');
+
+    runtime.setRightbarWidth(420, true);
+    assert.equal(storage.get('dsh.deepDive.rightbarFullscreenWidth'), '420');
+    assert.equal(sandbox.document.documentElement.style.values['--dd-rightbar-fullscreen-width'], '420px');
 
     runtime.toggle('session-1');
     assert.equal(runtime.store.getSnapshot().active, false);
