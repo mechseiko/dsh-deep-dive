@@ -11,6 +11,7 @@ const injections = [];
 let sidebarCollapsed = false;
 let sidebarToggleClicks = 0;
 let layoutToggleCalls = 0;
+const layoutRightbarWidths = [];
 const storage = new Map();
 const sidebarToggle = {
   disabled: false,
@@ -69,7 +70,7 @@ const ctx = {
   inject(deps, callback) { injections.push({ deps, callback }); return { dispose() {} }; },
   get(name) {
     if (name === 'sessions') return { list: { getSnapshot: () => ({ ids: [], byId: {} }) }, retainInfo: () => ({ getSnapshot: () => ({ retainedBy: {} }) }), scope: () => undefined };
-    if (name === 'layout') return { panelInfo: { getSnapshot: () => ({ activePanelId: null }) }, selectPanel() {}, toggleSidebar() { layoutToggleCalls += 1; } };
+    if (name === 'layout') return { panelInfo: { getSnapshot: () => ({ activePanelId: null }) }, selectPanel() {}, toggleSidebar() { layoutToggleCalls += 1; }, panels: { setRightbar(px) { layoutRightbarWidths.push(px); } } };
     if (name === 'workspaces') return { list: { getSnapshot: () => ({ items: [] }) } };
     if (name === 'uiWorkspace' || name === 'pluginNavigation') return undefined;
     return undefined;
@@ -128,6 +129,10 @@ assert.equal(runtime.store.getSnapshot().phase, 'idle');
     runtime.setRightbarWidth(420, true);
     assert.equal(storage.get('dsh.deepDive.rightbarFullscreenWidth'), '420');
     assert.equal(sandbox.document.documentElement.style.values['--dd-rightbar-fullscreen-width'], '420px');
+    runtime.resizeRightbar(360, false, true);
+    assert.deepEqual(layoutRightbarWidths, [360]);
+    assert.equal(storage.get('dsh.deepDive.rightbarFullscreenWidth'), '360');
+    assert.equal(sandbox.document.documentElement.style.values['--dd-rightbar-fullscreen-width'], '360px');
 
     runtime.toggle('session-1');
     assert.equal(runtime.store.getSnapshot().active, false);

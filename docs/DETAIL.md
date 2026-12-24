@@ -15,7 +15,7 @@ An utterance finishes after about a second of silence. While listening, the pane
 
 ## Right sidebar sizing
 
-DSH presents the right sidebar fullscreen when its frame is narrower than 768 px, which browser zoom can trigger. In that presentation Deep Dive adds a drag grip to the panel's left edge. Drag it to decide how much of the window the panel occupies; the width is remembered for later fullscreen sessions. At wider widths, use DSH's normal rightbar divider.
+DSH presents the right sidebar fullscreen when its frame is narrower than 768 px, which browser zoom can trigger. Deep Dive adds a visible drag grip to the panel's left edge in both normal and fullscreen presentations. At normal widths the grip moves the rightbar divider; in fullscreen it decides how much of the window the panel occupies. The fullscreen width is remembered for later sessions.
 
 ## Local commands
 

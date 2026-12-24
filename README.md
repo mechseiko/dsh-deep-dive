@@ -15,7 +15,7 @@ Deep Dive is an unofficial community plugin. It is not affiliated with or endors
 
 - Adds a whale button to the composer and, in the expanded sidebar, a whale launcher that works from Plugins and Settings too.
 - Replaces cursor shapes inside the DSH window with a DeepSeek whale whenever Deep Dive is enabled.
-- Keeps the right sidebar width adjustable when DSH switches it to fullscreen at narrow or zoomed windows, using a drag grip on the panel's left edge.
+- Keeps the right sidebar width adjustable with a visible drag grip on the panel's left edge, at normal and zoomed/fullscreen widths.
 - Shows a compact overlay with live voice status, the speech provider, the last transcript, and the result.
 - Handles common navigation commands deterministically without a model call; sidebar, Plugins, Settings, New session, and scroll commands also drive the whale cursor.
 - Recognizes polite phrasing such as “could you close the sidebar?” locally, so known navigation commands do not become agent turns.
@@ -62,7 +62,7 @@ Enter the absolute path to this folder. After installation, keep **Voice input**
 
 The overlay shows the transcript, speech provider, and result. If the speech provider is not ready, it offers a shortcut to Voice input.
 
-If zooming in makes DSH's right sidebar fill the window, drag the Deep Dive grip on its left edge to widen or narrow it. At normal widths, use DSH's own divider.
+Drag the Deep Dive grip on the left edge of the right sidebar to widen or narrow it. When zooming in makes DSH fill the window with the sidebar, the grip resizes that panel; at normal widths it moves the rightbar divider.
 
 ## Local commands
 

@@ -867,6 +867,23 @@ window.__ModuleLoader__.load({
         try { document.documentElement?.style?.removeProperty('--dd-rightbar-fullscreen-width'); } catch (_error) { /* no root style */ }
       }
 
+      function setLayoutRightbarWidth(width) {
+        try {
+          const panels = ctx.get('layout')?.panels;
+          if (typeof panels?.setRightbar !== 'function') return false;
+          panels.setRightbar(width);
+          return true;
+        } catch (_error) {
+          return false;
+        }
+      }
+
+      function resizeRightbar(width, fullscreen, persist = false) {
+        if (!fullscreen) setLayoutRightbarWidth(width);
+        setRightbarWidth(width, persist);
+        if (fullscreen && persist) setLayoutRightbarWidth(width);
+      }
+
       applyRightbarWidthPreference();
       window.addEventListener('resize', applyRightbarWidthPreference);
 
@@ -1515,6 +1532,7 @@ window.__ModuleLoader__.load({
         store, dispose, toggle, activate, deactivate, retry, openVoiceSettings, requestVoiceSettings,
         noteSession, subscribePointer, getPointer: () => pointer,
         setRightbarWidth,
+        resizeRightbar,
         get phase() { return store.getSnapshot().phase; },
         __test: { routeTranscript },
       };
@@ -1548,19 +1566,20 @@ window.__ModuleLoader__.load({
       }, h(WhaleMark, { size: 18 }));
     }
 
-    function fullscreenRightbar() {
+    function resizableRightbar() {
       const narrow = typeof window.matchMedia === 'function'
         ? window.matchMedia('(max-width: 767.98px)').matches
         : window.innerWidth < 768;
-      if (!narrow) return undefined;
-      const panels = document.querySelectorAll('[data-sidebar-right-panel="fullscreen"][data-sidebar-right-open]');
+      const panels = document.querySelectorAll('[data-sidebar-right-panel][data-sidebar-right-open]');
       for (const panel of panels) {
+        const mode = panel.getAttribute('data-sidebar-right-panel');
+        if (mode !== 'push' && !(mode === 'fullscreen' && narrow)) continue;
         if (panel.closest?.('[inert]')) continue;
         const rect = panel.getBoundingClientRect();
         if (rect.width < 2 || rect.height < 2) continue;
         const style = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(panel) : undefined;
         if (style && (style.display === 'none' || style.visibility === 'hidden')) continue;
-        return { panel, rect };
+        return { panel, rect, fullscreen: mode === 'fullscreen' };
       }
       return undefined;
     }
@@ -1569,7 +1588,7 @@ window.__ModuleLoader__.load({
       const [position, setPosition] = React.useState(null);
       const drag = React.useRef(null);
       const measure = React.useCallback(() => {
-        const hit = fullscreenRightbar();
+        const hit = resizableRightbar();
         setPosition((current) => {
           if (!hit) return current === null ? current : null;
           const next = { left: hit.rect.left, top: hit.rect.top + hit.rect.height / 2 };
@@ -1590,12 +1609,15 @@ window.__ModuleLoader__.load({
 
       const onPointerDown = (event) => {
         if (event.button !== 0) return;
-        const hit = fullscreenRightbar();
+        const hit = resizableRightbar();
         if (!hit) return;
         const style = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(hit.panel) : undefined;
         const parsedMax = Number.parseFloat(style?.maxWidth || '');
-        const maximum = Math.max(1, Math.min(window.innerWidth, Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : window.innerWidth));
-        const minimum = Math.min(300, maximum);
+        const viewport = Math.max(1, window.innerWidth || 0);
+        const maximum = hit.fullscreen
+          ? Math.max(1, Math.min(viewport, Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : viewport))
+          : Math.max(300, viewport * 0.7);
+        const minimum = hit.fullscreen ? Math.min(300, maximum) : 300;
         event.preventDefault();
         event.stopPropagation();
         event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -1603,6 +1625,7 @@ window.__ModuleLoader__.load({
           pointerId: event.pointerId,
           startX: event.clientX,
           startWidth: hit.rect.width,
+          fullscreen: hit.fullscreen,
           min: minimum,
           max: maximum,
           width: hit.rect.width,
@@ -1618,7 +1641,7 @@ window.__ModuleLoader__.load({
         const width = Math.max(state.min, Math.min(state.max, state.startWidth + state.startX - event.clientX));
         if (width !== state.width) state.moved = true;
         state.width = width;
-        runtime.setRightbarWidth(width, false);
+        runtime.resizeRightbar(width, state.fullscreen, false);
         measure();
       };
 
@@ -1631,7 +1654,7 @@ window.__ModuleLoader__.load({
           event.stopPropagation();
           try { event.currentTarget.releasePointerCapture?.(event.pointerId); } catch (_error) { /* capture already released */ }
         }
-        if (state.moved) runtime.setRightbarWidth(state.width, true);
+        if (state.moved) runtime.resizeRightbar(state.width, state.fullscreen, true);
         measure();
       };
 
@@ -1639,7 +1662,7 @@ window.__ModuleLoader__.load({
         const state = drag.current;
         if (!state) return;
         drag.current = null;
-        if (state.moved) runtime.setRightbarWidth(state.width, true);
+        if (state.moved) runtime.resizeRightbar(state.width, state.fullscreen, true);
         measure();
       };
 
